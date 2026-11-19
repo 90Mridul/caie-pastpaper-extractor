@@ -102,9 +102,7 @@ class CAIEExtractor:
             if "Marking Principles" in text or "GENERIC MARKING" in text:
                 continue
 
-            # Must contain Question & Answer columns
-            if not ("Question" in text and "Answer" in text):
-                continue
+            has_columns = "Question" in text and "Answer" in text
 
             is_rot90 = (page.rotation == 90)
             words = page.get_text("words")
@@ -115,12 +113,15 @@ class CAIEExtractor:
                 if "/" in word or "UCLES" in word or "Page" in word or word == "Question":
                     continue
 
-                if is_rot90:
+                if has_columns and is_rot90:
                     # In landscape rotated tables, question column has y in ~720 to 778
                     in_col = (720 <= y0 <= 778)
-                else:
+                elif has_columns:
                     # In portrait tables, question column has x in ~35 to 105
                     in_col = (35 <= x0 <= 105 and 60 <= y0 <= page.rect.height - 60)
+                else:
+                    # Some mark schemes use a text layout with question numbers in the left margin.
+                    in_col = (x0 <= 65 and 60 <= y0 <= page.rect.height - 60)
 
                 if in_col:
                     m = re.match(r"^([1-9][0-9]?)(?:\([a-z0-9]+\))?$", word)

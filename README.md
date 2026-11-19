@@ -9,12 +9,13 @@ Extracts the **exact question** (including all subparts like `(a)`, `(b)`, `(c)`
 ## ✨ Features
 
 - **On-Demand Auto-Download**: Enter the syllabus code, exam series, year, and paper variant — the application automatically downloads both the Question Paper (`qp`) and Mark Scheme (`ms`) directly from reliable online mirrors.
+- **Extended Archive Range**: Select years from 2000 through the current year; actual availability depends on the selected paper and the source archives.
+- **Multiple Source Fallbacks**: The downloader checks its configured paper archives in sequence and uses the first valid PDF it finds.
+- **No Added Watermarks**: Extracted images and ZIP exports are rendered from the source PDFs without adding a watermark. Existing marks in a source PDF are preserved.
 - **Unified Multi-part Extraction**: Selecting Question `1` captures all subparts (`1(a)`, `1(b)`, etc.) seamlessly without needing individual part queries.
 - **Smart Orientation & Layout Handling**: Handles landscape/rotated CAIE mark scheme tables, keeping all pages oriented upright.
 - **Automated 10-Minute Cleanup**: Temporary downloaded PDFs automatically purge 10 minutes after you clear the screen or switch papers, keeping your disk clean.
-- **Two User Interfaces**:
-  1. **Modern Web UI** (powered by Streamlit)
-  2. **Native Desktop GUI** (powered by Tkinter, zero extra browser dependencies)
+- **Web UI** (powered by Streamlit)
 - **One-Click Export**: Download a bundled ZIP of high-resolution question and mark scheme images anytime.
 
 ---
@@ -44,17 +45,11 @@ pip install -r requirements.txt
 
 ### 3. Run the App
 
-#### Option A: Web App (Streamlit)
+#### Web App (Streamlit)
 ```bash
 streamlit run app.py
 ```
 *(Or double-click `run_web.bat` on Windows)*. Then open [http://localhost:8501](http://localhost:8501) in your browser.
-
-#### Option B: Desktop GUI (Tkinter)
-```bash
-python desktop_app.py
-```
-*(Or double-click `run_desktop.bat` on Windows)*.
 
 ---
 
@@ -63,11 +58,9 @@ python desktop_app.py
 ```
 caie_extractor/
 ├── app.py              # Streamlit Web UI
-├── desktop_app.py      # Standalone Desktop Tkinter UI
 ├── downloader.py       # Online paper fetcher, caching & 10-min auto-cleanup
 ├── extractor.py        # PyMuPDF question & mark scheme parser & renderer
 ├── run_web.bat         # 1-click Windows launcher for Web App
-├── run_desktop.bat     # 1-click Windows launcher for Desktop App
 ├── requirements.txt    # Project dependencies
 ├── .gitignore          # Git ignore rules (ignores downloads & pycache)
 └── README.md           # Documentation

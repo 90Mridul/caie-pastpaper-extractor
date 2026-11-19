@@ -2,6 +2,8 @@ import streamlit as st
 import os
 import io
 import zipfile
+from datetime import date
+from typing import Optional
 from downloader import fetch_pair, register_active_file, unregister_active_file, clear_all_active_files
 from extractor import CAIEExtractor
 
@@ -64,7 +66,7 @@ SESSIONS = {
     "February / March (Spring - m)": "m"
 }
 
-YEARS = [str(y) for y in range(2025, 2015, -1)]
+YEARS = [str(y) for y in range(date.today().year, 1999, -1)]
 
 if "extractor" not in st.session_state:
     st.session_state.extractor = None
