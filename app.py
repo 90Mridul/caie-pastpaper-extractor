@@ -1,10 +1,9 @@
 import streamlit as st
-import os
 import io
 import zipfile
 from datetime import date
 from typing import Optional
-from downloader import fetch_pair, register_active_file, unregister_active_file, clear_all_active_files
+from downloader import fetch_pair
 from extractor import CAIEExtractor
 
 st.set_page_config(
@@ -72,15 +71,8 @@ if "extractor" not in st.session_state:
     st.session_state.extractor = None
 if "current_paper_id" not in st.session_state:
     st.session_state.current_paper_id = None
-if "loaded_files" not in st.session_state:
-    st.session_state.loaded_files = []
 if "q_num_input" not in st.session_state:
     st.session_state.q_num_input = 1
-
-# Refresh active status of currently open files
-if st.session_state.loaded_files:
-    for f in st.session_state.loaded_files:
-        register_active_file(f)
 
 # SIDEBAR
 with st.sidebar:
@@ -105,7 +97,7 @@ with st.sidebar:
     q_input = st.number_input(
         "Enter Question Number to Extract",
         min_value=1,
-        max_value=30,
+        max_value=99,
         value=st.session_state.q_num_input,
         step=1
     )
@@ -126,14 +118,9 @@ with st.sidebar:
                 st.session_state.extractor.close()
             except Exception:
                 pass
-        for f in st.session_state.loaded_files:
-            unregister_active_file(f)
-        st.session_state.loaded_files = []
         st.session_state.extractor = None
         st.session_state.current_paper_id = None
         st.rerun()
-
-    st.caption("⏱️ **Auto-clean Enabled**:\nFiles delete automatically 10 minutes after you clear them or switch papers.")
 
 # Main Header
 st.markdown("""
@@ -146,16 +133,13 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Extraction Trigger
-if btn_extract or (st.session_state.current_paper_id != paper_key and st.session_state.current_paper_id is not None):
+if btn_extract:
     # Unregister previous files if switching papers
     if st.session_state.extractor:
         try:
             st.session_state.extractor.close()
         except Exception:
             pass
-    for f in st.session_state.loaded_files:
-        unregister_active_file(f)
-    st.session_state.loaded_files = []
 
     with st.spinner(f"Loading {paper_key} (QP & Mark Scheme)..."):
         qp_path, ms_path, msg = fetch_pair(
@@ -168,20 +152,25 @@ if btn_extract or (st.session_state.current_paper_id != paper_key and st.session
             st.error(f"❌ {msg}")
             st.session_state.extractor = None
             st.session_state.current_paper_id = None
+        elif not ms_path:
+            st.error(f"❌ {msg}")
+            st.session_state.extractor = None
+            st.session_state.current_paper_id = None
         else:
             try:
                 ext = CAIEExtractor(qp_path, ms_path)
                 st.session_state.extractor = ext
                 st.session_state.current_paper_id = paper_key
-                st.session_state.loaded_files = [qp_path, ms_path]
-                register_active_file(qp_path)
-                register_active_file(ms_path)
             except Exception as e:
                 st.error(f"Failed to parse PDF: {e}")
                 st.session_state.extractor = None
                 st.session_state.current_paper_id = None
 
-ext: Optional[CAIEExtractor] = st.session_state.extractor
+ext: Optional[CAIEExtractor] = (
+    st.session_state.extractor
+    if st.session_state.current_paper_id == paper_key
+    else None
+)
 
 if ext:
     active_q = int(st.session_state.q_num_input)
@@ -235,6 +224,9 @@ if ext:
 
     with col_right:
         st.subheader(f"✅ Mark Scheme for Question {active_q}")
+        mcq_answer = ext.get_mcq_answer(active_q)
+        if mcq_answer:
+            st.success(f"Correct option: {mcq_answer}")
         if not ms_images:
             st.warning(f"Mark scheme entry for Question {active_q} not found.")
         else:
