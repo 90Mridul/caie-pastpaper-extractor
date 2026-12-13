@@ -12,6 +12,8 @@ use crate::archives::{self, PaperRequest};
 use crate::pdf::{PaperAnalysis, render_crop_png};
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
+const ICON_SVG: &str = include_str!("../web/icon.svg");
+const ICON_ICO: &[u8] = include_bytes!("../assets/paper-desk.ico");
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 static NEXT_JOB_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -46,6 +48,14 @@ pub fn handle_request(mut request: Request, state: &AppState) -> Result<(), Stri
             request,
             Response::from_string(INDEX_HTML)
                 .with_header(header("Content-Type", "text/html; charset=utf-8")?),
+        ),
+        (&Method::Get, "/icon.svg") => respond(
+            request,
+            Response::from_string(ICON_SVG).with_header(header("Content-Type", "image/svg+xml")?),
+        ),
+        (&Method::Get, "/favicon.ico") => respond(
+            request,
+            Response::from_data(ICON_ICO).with_header(header("Content-Type", "image/x-icon")?),
         ),
         (&Method::Get, "/api/health") => respond(
             request,

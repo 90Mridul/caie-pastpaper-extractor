@@ -8,7 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let address = find_available_address()?;
     let server = tiny_http::Server::http(address.as_str())?;
 
-    eprintln!("CAIE Extractor is running at http://{address}");
+    eprintln!("CAIE Paper Desk is running at http://{address}");
     eprintln!("Paper files are kept in the local downloads folder.");
     eprintln!("Press Ctrl+C to stop the server.");
 

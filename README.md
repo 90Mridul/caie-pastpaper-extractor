@@ -1,5 +1,7 @@
 # CAIE Past Paper & Mark Scheme Extractor
 
+<img src="web/icon.svg" alt="CAIE Paper Desk icon" width="56">
+
 A lightweight Rust app that runs a local web interface for finding CAIE AS & A Level papers, indexing question numbers, and viewing the matching question and mark-scheme sections. It replaces the former Streamlit/Python desktop workflow with one small local server and a browser tab.
 
 ## Features
