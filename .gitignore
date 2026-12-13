@@ -15,6 +15,7 @@ env/
 ENV/
 build/
 dist/
+target/
 
 # OS / Editor files
 .DS_Store

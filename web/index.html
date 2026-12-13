@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f5f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111916" media="(prefers-color-scheme: dark)">
+  <title>CAIE Paper Desk</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --desk: #f2f5f0;
+      --surface: #ffffff;
+      --ink: #1b2924;
+      --muted: #53625a;
+      --accent: #176b5b;
+      --rule: #d7dfd9;
+      --accent-soft: #e8f3ef;
+      --error: #a33434;
+      --error-soft: #fff0ef;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--desk);
+      color: var(--ink);
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--desk); }
+    button, input, select { font: inherit; }
+    button, a, input, select { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+    .shell { width: min(1120px, 100%); margin: auto; padding: 28px 30px 56px; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 52px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; }
+    .brand-mark { width: 38px; height: 38px; color: var(--accent); }
+    .brand-name { display: grid; gap: 1px; font-size: .94rem; font-weight: 760; letter-spacing: -.02em; }
+    .brand-name small { color: var(--muted); font-size: .72rem; font-weight: 560; letter-spacing: .015em; }
+    .local-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 999px; color: var(--muted); background: var(--surface); font-size: .78rem; font-weight: 620; }
+    .local-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .hero { max-width: 740px; margin: 0 0 30px; }
+    .eyebrow { margin: 0; color: var(--accent); font-size: .72rem; font-weight: 780; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 12px 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.35rem, 5vw, 3.65rem); font-weight: 500; letter-spacing: -.045em; line-height: 1.04; }
+    .hero-copy { max-width: 620px; margin: 0; color: var(--muted); font-size: 1.04rem; line-height: 1.65; }
+    .panel { border: 1px solid var(--rule); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 35px rgb(25 42 34 / 5%); }
+    .search-panel { padding: 22px 24px 24px; }
+    .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .panel-heading h2 { margin: 0; font-size: 1.03rem; letter-spacing: -.015em; }
+    .panel-heading p { margin: 0; color: var(--muted); font-size: .84rem; }
+    form { display: grid; grid-template-columns: 1.15fr .78fr 1.15fr .9fr auto; gap: 12px; align-items: end; }
+    label { display: grid; gap: 7px; color: var(--ink); font-size: .78rem; font-weight: 680; }
+    input, select { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 9px; outline: none; color: var(--ink); background: var(--surface); font-size: .94rem; }
+    input::placeholder { color: var(--muted); opacity: .8; }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+    button { cursor: pointer; border: 1px solid transparent; border-radius: 9px; color: #fff; background: var(--accent); padding: 11px 17px; font-weight: 700; transition: background-color .15s ease, transform .15s ease; }
+    button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); transform: translateY(-1px); }
+    button:disabled { opacity: .72; cursor: wait; }
+    .submit { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 9px; white-space: nowrap; }
+    .submit-icon { width: 17px; height: 17px; }
+    .submit[disabled] .submit-icon { animation: turn .8s linear infinite; }
+    .status { display: none; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; color: var(--muted); background: var(--surface); font-size: .88rem; line-height: 1.5; }
+    .status.show { display: flex; }
+    .status.info { border-color: color-mix(in srgb, var(--accent) 30%, var(--rule)); color: var(--ink); }
+    .status.success { border-color: color-mix(in srgb, var(--accent) 30%, var(--rule)); color: var(--accent); background: var(--accent-soft); }
+    .status.error { border-color: color-mix(in srgb, var(--error) 35%, var(--rule)); color: var(--error); background: var(--error-soft); }
+    .status-spinner { display: none; flex: 0 0 15px; width: 15px; height: 15px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+    .status.info .status-spinner { display: inline-block; animation: turn .8s linear infinite; }
+    #results { display: none; margin-top: 26px; overflow: hidden; }
+    #results.show { display: block; }
+    .result-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 23px 24px 18px; }
+    .result-head h2 { margin: 5px 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 500; letter-spacing: -.025em; }
+    .result-detail { margin: 0; color: var(--muted); font-size: .84rem; }
+    .source-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    .source-row a { display: inline-flex; align-items: center; min-height: 36px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); background: var(--surface); font-size: .77rem; font-weight: 620; text-decoration: none; }
+    .source-row a:hover { border-color: var(--accent); color: var(--accent); }
+    .question-area { padding: 16px 24px 18px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: color-mix(in srgb, var(--desk) 62%, var(--surface)); }
+    .question-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .question-heading h3 { margin: 0; font-size: .9rem; }
+    .question-heading p { margin: 3px 0 0; color: var(--muted); font-size: .78rem; }
+    .question-controls { display: grid; grid-template-columns: 44px minmax(120px, 190px) 44px; align-items: center; gap: 8px; }
+    .question-step { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 1px solid var(--rule); color: var(--ink); background: var(--surface); }
+    .question-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); transform: none; }
+    .question-step:disabled { border-color: var(--rule); color: var(--muted); background: var(--surface); opacity: .48; cursor: default; }
+    .question-step svg { width: 17px; height: 17px; }
+    .question-select { min-height: 44px; padding-block: 8px; font-size: .88rem; font-weight: 650; }
+    .answer { display: none; align-items: center; gap: 12px; margin: 18px 24px 0; padding: 12px 15px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--rule)); border-radius: 10px; color: var(--ink); background: var(--accent-soft); }
+    .answer.show { display: flex; }
+    .answer-label { color: var(--muted); font-size: .8rem; font-weight: 650; }
+    .answer-letter { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; color: #fff; background: var(--accent); font-size: 1rem; font-weight: 800; }
+    .answer-note { color: var(--muted); font-size: .78rem; }
+    .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 18px 18px 20px; }
+    .document { min-width: 0; overflow: hidden; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); }
+    .document-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 15px; border-bottom: 1px solid var(--rule); }
+    .document-title { display: flex; align-items: center; gap: 10px; }
+    .document-index { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--rule); border-radius: 8px; color: var(--accent); font-size: .7rem; font-weight: 780; }
+    .document-head h3 { margin: 0; font-size: .91rem; }
+    .document-subtitle { display: block; margin-top: 2px; color: var(--muted); font-size: .72rem; }
+    .document-body { display: grid; align-content: start; gap: 12px; min-height: 112px; padding: 12px; }
+    .document-body img { display: block; width: 100%; height: auto; border: 1px solid #e3e5e2; border-radius: 5px; background: #fff; padding: 5px; }
+    .empty, .crop-error { margin: 0; padding: 18px 14px; border: 1px dashed var(--rule); border-radius: 8px; color: var(--muted); font-size: .84rem; line-height: 1.55; }
+    .crop-error { border-color: color-mix(in srgb, var(--error) 35%, var(--rule)); color: var(--error); }
+    .download { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 8px; border-radius: 7px; color: var(--accent); font-size: .77rem; font-weight: 680; text-decoration: none; white-space: nowrap; }
+    .download:hover { background: var(--accent-soft); }
+    .download-icon { width: 15px; height: 15px; }
+    .footnote { display: flex; align-items: flex-start; gap: 10px; margin: 18px 2px 0; color: var(--muted); font-size: .78rem; line-height: 1.6; }
+    .footnote svg { flex: 0 0 17px; margin-top: 2px; color: var(--accent); }
+    .footnote p { margin: 0; }
+    @keyframes turn { to { transform: rotate(360deg); } }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --desk: #111916;
+        --surface: #19231f;
+        --ink: #edf3ee;
+        --muted: #b2beb6;
+        --accent: #80c6b5;
+        --rule: #38463f;
+        --accent-soft: #203d35;
+        --error: #ffaaa3;
+        --error-soft: #3b2523;
+      }
+      .panel { box-shadow: 0 12px 35px rgb(0 0 0 / 15%); }
+      .document-body img { border-color: #d7d9d6; }
+      .answer-letter { color: #10221d; }
+    }
+    @media (max-width: 900px) {
+      form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .submit { grid-column: 1 / -1; }
+      .columns { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .shell { padding: 20px 15px 36px; }
+      .masthead { margin-bottom: 36px; }
+      .local-badge { padding: 7px 9px; font-size: .7rem; }
+      .brand-mark { width: 34px; height: 34px; }
+      .hero { margin-bottom: 22px; }
+      h1 { font-size: clamp(2.2rem, 11vw, 3rem); }
+      .hero-copy { font-size: .94rem; }
+      .search-panel { padding: 18px 16px 17px; }
+      .panel-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+      form { grid-template-columns: 1fr; }
+      .submit { grid-column: auto; }
+      .result-head { align-items: flex-start; flex-direction: column; padding: 19px 16px 15px; }
+      .source-row { justify-content: flex-start; }
+      .question-area { padding: 14px 16px 16px; }
+      .question-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .question-controls { width: 100%; grid-template-columns: 44px minmax(0, 1fr) 44px; }
+      .answer { margin-inline: 16px; }
+      .columns { padding: 12px; gap: 11px; }
+      .document-head { padding: 11px; }
+      .document-body { padding: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <a class="brand" href="/" aria-label="CAIE Paper Desk home">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <path d="M9 4.75h14.5L31 12v23.25H9V4.75Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M23 5v7h7M14 19h12M14 24h12M14 29h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M23.5 4.75V12H31" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-name">CAIE Paper Desk<small>Past-paper practice</small></span>
+      </a>
+      <div class="local-badge"><span class="local-dot" aria-hidden="true"></span>PDF analysis stays local</div>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow">Question paper · mark scheme · one view</p>
+      <h1 id="page-title">Past papers,<br>one question at a time.</h1>
+      <p class="hero-copy">Find a CAIE paper, jump to any question, and see its matching mark scheme. PDFs are retrieved only when you search; analysis stays on this device.</p>
+    </section>
+
+    <section class="panel search-panel" aria-label="Search for a paper">
+      <div class="panel-heading">
+        <h2>Choose your paper</h2>
+        <p>Use the syllabus code and component printed on the paper.</p>
+      </div>
+      <form id="search-form">
+        <label>Subject code
+          <input name="subject_code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="9701" aria-label="Four-digit subject code" required>
+        </label>
+        <label>Year
+          <input name="year" type="number" min="2000" max="2100" value="2024" required>
+        </label>
+        <label>Exam session
+          <select name="session">
+            <option value="s">May / June</option>
+            <option value="w">October / November</option>
+            <option value="m">February / March</option>
+          </select>
+        </label>
+        <label>Paper variant
+          <input name="variant" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" value="12" aria-label="Paper number and variant, for example 12" required>
+        </label>
+        <button class="submit" id="submit" type="submit">
+          <svg class="submit-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="submit-label">Find paper</span>
+        </button>
+      </form>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite">
+      <span class="status-spinner" aria-hidden="true"></span>
+      <span id="status-message"></span>
+    </div>
+
+    <section id="results" class="panel" aria-label="Paper results" aria-busy="false">
+      <div class="result-head">
+        <div class="result-ident">
+          <p class="eyebrow">Paper found</p>
+          <h2 id="paper-title"></h2>
+          <p id="result-detail" class="result-detail"></p>
+        </div>
+        <div class="source-row" id="sources" aria-label="PDF sources"></div>
+      </div>
+
+      <section class="question-area" aria-label="Question navigation">
+        <div class="question-heading">
+          <div>
+            <h3>Jump to a question</h3>
+            <p id="question-position">Choose a question number</p>
+          </div>
+          <div class="question-controls" role="group" aria-label="Choose a question">
+            <button class="question-step" id="previous-question" type="button" aria-label="Previous question" disabled>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M12.5 4.5 7 10l5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <select class="question-select" id="question-select" aria-label="Jump to question">
+              <option value="" selected disabled>Choose question</option>
+            </select>
+            <button class="question-step" id="next-question" type="button" aria-label="Next question" disabled>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div id="answer" class="answer" role="status" aria-live="polite"></div>
+
+      <div class="columns">
+        <section class="document" aria-labelledby="qp-heading">
+          <div class="document-head">
+            <div class="document-title">
+              <span class="document-index" aria-hidden="true">QP</span>
+              <div><h3 id="qp-heading">Question paper</h3><span class="document-subtitle">Selected question</span></div>
+            </div>
+            <a class="download" id="qp-download">
+              Download PDF
+              <svg class="download-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.5v7m-2.5-2.5L8 9.5l2.5-2.5M3 11v2h10v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+          </div>
+          <div class="document-body" id="qp-images"></div>
+        </section>
+
+        <section class="document" aria-labelledby="ms-heading">
+          <div class="document-head">
+            <div class="document-title">
+              <span class="document-index" aria-hidden="true">MS</span>
+              <div><h3 id="ms-heading">Mark scheme</h3><span class="document-subtitle">Matching answer or working</span></div>
+            </div>
+            <a class="download" id="ms-download">
+              Download PDF
+              <svg class="download-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.5v7m-2.5-2.5L8 9.5l2.5-2.5M3 11v2h10v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+          </div>
+          <div class="document-body" id="ms-images"></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <path d="M10 2.5 16 5v4.1c0 3.7-2.5 6.7-6 8.4-3.5-1.7-6-4.7-6-8.4V5l6-2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="m7.5 9.8 1.7 1.7 3.5-3.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <p>Source PDFs are cached in <code>downloads/</code> and stay on this device. The extractor does not add or remove watermarks.</p>
+    </footer>
+  </main>
+  <script>
+    const form = document.querySelector("#search-form");
+    const submit = document.querySelector("#submit");
+    const statusBox = document.querySelector("#status");
+    const statusMessage = document.querySelector("#status-message");
+    const results = document.querySelector("#results");
+    const questionSelect = document.querySelector("#question-select");
+    const previousQuestion = document.querySelector("#previous-question");
+    const nextQuestion = document.querySelector("#next-question");
+    let currentPaper = null;
+    let currentSearch = null;
+
+    function showStatus(message, kind) {
+      statusMessage.textContent = message;
+      statusBox.className = `status show ${kind}`;
+    }
+
+    function sourceLink(jobId, type, sourceName) {
+      const link = document.createElement("a");
+      link.href = `/api/source?job=${jobId}&type=${type}`;
+      link.textContent = `${type === "qp" ? "QP source" : "MS source"} · ${sourceName}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.setAttribute("aria-label", `Open the ${type === "qp" ? "question paper" : "mark scheme"} source: ${sourceName}`);
+      return link;
+    }
+
+    function renderDocument(type, question, target) {
+      const counts = type === "qp" ? currentPaper.qp_counts : currentPaper.ms_counts;
+      const count = Number(counts[String(question)] || 0);
+      target.replaceChildren();
+      if (!count) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = type === "qp"
+          ? "This question was not detected in the question paper. Open the full PDF to check the source."
+          : "No matching mark-scheme section was detected for this question. Open the full PDF to check the source.";
+        target.append(empty);
+        return;
+      }
+      for (let index = 0; index < count; index += 1) {
+        const image = document.createElement("img");
+        image.alt = `Question ${question}, ${type === "qp" ? "question paper" : "mark scheme"}, part ${index + 1}`;
+        image.loading = index === 0 ? "eager" : "lazy";
+        image.decoding = "async";
+        image.addEventListener("error", () => {
+          const error = document.createElement("p");
+          error.className = "crop-error";
+          error.textContent = `Part ${index + 1} could not be rendered. Try the full PDF or search for this paper again.`;
+          image.replaceWith(error);
+        }, { once: true });
+        image.src = `/api/crop?job=${currentPaper.job_id}&type=${type}&question=${question}&index=${index}`;
+        target.append(image);
+      }
+    }
+
+    function selectQuestion(question) {
+      questionSelect.value = String(question);
+      document.querySelector("#paper-title").textContent = `${currentSearch.subject_code} · ${currentSearch.sessionLabel} ${currentSearch.year} · Paper ${currentSearch.variant}`;
+      const questionIndex = currentPaper.available_questions.indexOf(question) + 1;
+      document.querySelector("#question-position").textContent = `Question ${question} · ${questionIndex} of ${currentPaper.available_questions.length}`;
+      previousQuestion.disabled = questionIndex <= 1;
+      nextQuestion.disabled = questionIndex >= currentPaper.available_questions.length;
+
+      const answer = currentPaper.mcq_answers[String(question)];
+      const answerBox = document.querySelector("#answer");
+      answerBox.replaceChildren();
+      answerBox.removeAttribute("aria-label");
+      if (answer) {
+        const label = document.createElement("span");
+        label.className = "answer-label";
+        label.textContent = "MCQ answer";
+        const letter = document.createElement("span");
+        letter.className = "answer-letter";
+        letter.textContent = answer;
+        const note = document.createElement("span");
+        note.className = "answer-note";
+        note.textContent = "Matched from the mark scheme";
+        answerBox.append(label, letter, note);
+        answerBox.setAttribute("aria-label", `MCQ answer ${answer}, matched from the mark scheme`);
+      }
+      answerBox.classList.toggle("show", Boolean(answer));
+      renderDocument("qp", question, document.querySelector("#qp-images"));
+      renderDocument("ms", question, document.querySelector("#ms-images"));
+    }
+
+    questionSelect.addEventListener("change", () => selectQuestion(Number(questionSelect.value)));
+    previousQuestion.addEventListener("click", () => {
+      if (!currentPaper) return;
+      const questionIndex = currentPaper.available_questions.indexOf(Number(questionSelect.value));
+      if (questionIndex > 0) selectQuestion(currentPaper.available_questions[questionIndex - 1]);
+    });
+    nextQuestion.addEventListener("click", () => {
+      if (!currentPaper) return;
+      const questionIndex = currentPaper.available_questions.indexOf(Number(questionSelect.value));
+      if (questionIndex < currentPaper.available_questions.length - 1) {
+        selectQuestion(currentPaper.available_questions[questionIndex + 1]);
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      submit.disabled = true;
+      document.querySelector("#submit-label").textContent = "Searching…";
+      results.classList.remove("show");
+      results.setAttribute("aria-busy", "true");
+      currentPaper = null;
+      currentSearch = null;
+      questionSelect.disabled = false;
+      questionSelect.replaceChildren();
+      previousQuestion.disabled = true;
+      nextQuestion.disabled = true;
+      document.querySelector("#question-position").textContent = "Searching for questions…";
+      document.querySelector("#answer").replaceChildren();
+      document.querySelector("#answer").classList.remove("show");
+      document.querySelector("#answer").removeAttribute("aria-label");
+      document.querySelector("#qp-images").replaceChildren();
+      document.querySelector("#ms-images").replaceChildren();
+      showStatus("Searching archives and indexing the PDFs. This can take a little while…", "info");
+      const data = Object.fromEntries(new FormData(form).entries());
+      data.year = Number(data.year);
+      const sessionLabel = form.elements.session.selectedOptions[0].textContent.trim();
+      try {
+        const response = await fetch("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
+        currentPaper = result;
+        currentSearch = { ...data, sessionLabel };
+        const sourceList = document.querySelector("#sources");
+        sourceList.replaceChildren();
+        sourceList.append(sourceLink(result.job_id, "qp", result.qp_source));
+        sourceList.append(sourceLink(result.job_id, "ms", result.ms_source));
+        for (const type of ["qp", "ms"]) {
+          const link = document.querySelector(`#${type}-download`);
+          link.href = `/api/source?job=${result.job_id}&type=${type}`;
+          link.download = `${result.paper_key}_${type}.pdf`;
+          link.setAttribute("aria-label", `Download the full ${type === "qp" ? "question paper" : "mark scheme"} PDF`);
+        }
+        questionSelect.replaceChildren();
+        for (const question of result.available_questions) {
+          const option = document.createElement("option");
+          option.value = question;
+          option.textContent = `Question ${question}`;
+          questionSelect.append(option);
+        }
+        document.querySelector("#result-detail").textContent = `${result.available_questions.length} questions detected · Choose a number to see its matching extracts.`;
+        results.classList.add("show");
+        if (result.available_questions.length) {
+          selectQuestion(Number(result.available_questions[0]));
+          showStatus(`${result.available_questions.length} question${result.available_questions.length === 1 ? "" : "s"} ready.`, "success");
+        } else {
+          questionSelect.disabled = true;
+          document.querySelector("#question-position").textContent = "No questions detected";
+          for (const type of ["qp", "ms"]) {
+            const empty = document.createElement("p");
+            empty.className = "empty";
+            empty.textContent = type === "qp"
+              ? "No question sections were detected. Use the full PDF to browse this paper."
+              : "No matching sections were detected. Use the full PDF to browse the mark scheme.";
+            document.querySelector(`#${type}-images`).append(empty);
+          }
+          showStatus("The PDFs were found, but no question headings could be detected. Try another source or paper variant.", "error");
+        }
+      } catch (error) {
+        showStatus(error instanceof Error ? error.message : "The paper search failed unexpectedly.", "error");
+      } finally {
+        results.setAttribute("aria-busy", "false");
+        submit.disabled = false;
+        document.querySelector("#submit-label").textContent = "Find paper";
+      }
+    });
+  </script>
+</body>
+</html>
