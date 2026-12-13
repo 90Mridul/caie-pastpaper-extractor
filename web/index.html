@@ -266,7 +266,7 @@
           <div class="document-head">
             <div class="document-title">
               <span class="document-index" aria-hidden="true">MS</span>
-              <div><h3 id="ms-heading">Mark scheme</h3><span class="document-subtitle">Matching answer or working</span></div>
+              <div><h3 id="ms-heading">Mark scheme</h3><span class="document-subtitle">Answer, marking points and guidance</span></div>
             </div>
             <a class="download" id="ms-download">
               Download PDF
@@ -442,6 +442,12 @@
         if (result.available_questions.length) {
           selectQuestion(Number(result.available_questions[0]));
           showStatus(`${result.available_questions.length} question${result.available_questions.length === 1 ? "" : "s"} ready.`, "success");
+          requestAnimationFrame(() => {
+            results.scrollIntoView({
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+              block: "start",
+            });
+          });
         } else {
           questionSelect.disabled = true;
           document.querySelector("#question-position").textContent = "No questions detected";

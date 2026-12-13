@@ -9,7 +9,7 @@ A lightweight Rust app that runs a local web interface for finding CAIE AS & A L
 - Search is on demand: selecting paper details does not start downloads.
 - Supports four-digit syllabus codes, years from 2000 onward, all three exam sessions, and paper variants.
 - Tries configured archives sequentially and accepts only actual PDF responses.
-- Lists detected question numbers and shows question-paper and mark-scheme crops separately.
+- Lists detected question numbers and shows question-paper and full-width mark-scheme crops, including marking points and guidance/comments.
 - Displays an MCQ answer when a mark-scheme answer key can be identified.
 - Provides links to the original full PDFs and identifies the archive used for each.
 - Keeps downloaded PDFs in `downloads/` until the user removes them; switching papers or clearing the page does not delete files.

@@ -21,6 +21,14 @@ pub struct Crop {
     pub y1: f32,
 }
 
+fn text_y_bounds(page_height: f32, bottom: f32, top: f32, angle: f32) -> (f32, f32) {
+    if angle.abs() < 1.0 || (angle - 180.0).abs() < 1.0 {
+        (page_height - top, page_height - bottom)
+    } else {
+        (bottom, top)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct PaperAnalysis {
     pub job_id: u64,
@@ -42,6 +50,8 @@ struct Word {
     y0: f32,
     x1: f32,
     y1: f32,
+    paper_y0: f32,
+    paper_y1: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -50,8 +60,6 @@ struct QuestionColumn {
     header_y: f32,
     key_x0: Option<f32>,
     key_x1: Option<f32>,
-    crop_x0: f32,
-    crop_x1: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -176,7 +184,6 @@ fn index_question_paper(pdfium: &Pdfium, path: &Path) -> Result<QuestionMap, Str
         .map_err(|error| format!("Could not read the question paper: {error}"))?;
     let page_count = document.pages().len();
     let mut starts = Vec::new();
-    let mut expected = 1u8;
 
     for page_number in 1..page_count {
         let page = document
@@ -192,15 +199,18 @@ fn index_question_paper(pdfium: &Pdfium, path: &Path) -> Result<QuestionMap, Str
 
         let mut candidates: Vec<_> = words
             .iter()
-            .filter(|word| word.x0 <= width * 0.12 && word.y0 >= 50.0 && word.y0 <= height - 80.0)
-            .filter_map(|word| parse_question_number(&word.text).map(|number| (number, word.y0)))
+            .filter(|word| {
+                word.x0 <= width * 0.16 && word.paper_y0 >= 30.0 && word.paper_y0 <= height - 80.0
+            })
+            .filter_map(|word| {
+                parse_question_number(&word.text).map(|number| (number, word.paper_y0))
+            })
             .collect();
         candidates.sort_by(|left, right| left.1.total_cmp(&right.1));
 
         for (number, y0) in candidates {
-            if number == expected {
+            if !starts.iter().any(|(question, _, _)| *question == number) {
                 starts.push((number, page_number, y0));
-                expected = expected.saturating_add(1);
             }
         }
     }
@@ -239,7 +249,8 @@ fn index_question_paper(pdfium: &Pdfium, path: &Path) -> Result<QuestionMap, Str
             if bottom <= top + 15.0 {
                 continue;
             }
-            if current_page != page_number && is_page_number_only_chunk(&words, width, top, bottom)
+            if current_page != page_number
+                && is_page_number_only_chunk(&words, width, top, bottom, true)
             {
                 continue;
             }
@@ -257,10 +268,10 @@ fn index_question_paper(pdfium: &Pdfium, path: &Path) -> Result<QuestionMap, Str
 }
 
 fn index_mark_scheme(pdfium: &Pdfium, path: &Path) -> Result<(QuestionMap, AnswerMap), String> {
+    let question_map = index_mark_scheme_questions(pdfium, path)?;
     let document = pdfium
         .load_pdf_from_file(path, None)
         .map_err(|error| format!("Could not read the mark scheme: {error}"))?;
-    let mut question_map: BTreeMap<u8, Vec<Crop>> = BTreeMap::new();
     let mut mcq_answers = BTreeMap::new();
 
     for page_number in 0..document.pages().len() {
@@ -301,53 +312,167 @@ fn index_mark_scheme(pdfium: &Pdfium, path: &Path) -> Result<(QuestionMap, Answe
                     mcq_answers.extend(page_answers);
                 }
             }
+        }
+    }
 
-            let typical_row_step = median_row_step(&rows);
-            for (group_index, group) in groups.iter().enumerate() {
-                let first = &group[0];
-                let last = group.last().expect("groups are non-empty");
-                let y0 = if group_index > 0 {
-                    let previous = groups[group_index - 1]
-                        .last()
-                        .expect("previous group is non-empty");
-                    (previous.center_y + first.center_y) / 2.0
-                } else {
-                    first.center_y - typical_row_step / 2.0
-                };
-                let y1 = if group_index + 1 < groups.len() {
-                    let next = &groups[group_index + 1][0];
-                    (last.center_y + next.center_y) / 2.0
-                } else if answer_key_table {
-                    last.center_y + typical_row_step / 2.0
-                } else {
-                    height - 40.0
-                };
+    Ok((question_map, mcq_answers))
+}
 
-                if y1 <= y0 {
-                    continue;
-                }
-                let (x0, x1) = columns
-                    .get(column_index)
-                    .map(|column| (column.crop_x0, column.crop_x1))
-                    .unwrap_or_else(|| {
-                        if has_columns {
-                            (40.0, (width * 0.45).min(width - 30.0))
-                        } else {
-                            (30.0, width - 30.0)
-                        }
-                    });
-                question_map.entry(first.question).or_default().push(Crop {
+#[derive(Clone, Copy, Debug)]
+struct MarkSchemeStart {
+    question: u8,
+    page: i32,
+    y0: f32,
+    structured: bool,
+}
+
+fn index_mark_scheme_questions(pdfium: &Pdfium, path: &Path) -> Result<QuestionMap, String> {
+    let document = pdfium
+        .load_pdf_from_file(path, None)
+        .map_err(|error| format!("Could not read the mark scheme: {error}"))?;
+    let page_count = document.pages().len();
+    let mut candidates = Vec::new();
+
+    for page_number in 0..page_count {
+        let page = document
+            .pages()
+            .get(page_number)
+            .map_err(|error| format!("Could not read mark-scheme page: {error}"))?;
+        let width = page.width().value;
+        let height = page.height().value;
+        let (words, text) = extract_words(&page)?;
+        if text.contains("Marking Principles")
+            || text.contains("GENERIC MARKING")
+            || is_auxiliary_page(&text)
+        {
+            continue;
+        }
+
+        for word in words {
+            if word.x0 > width * 0.16 || word.y0 < 50.0 || word.y0 > height - 80.0 {
+                continue;
+            }
+            if let Some(question) = parse_question_heading(&word.text) {
+                candidates.push(MarkSchemeStart {
+                    question,
                     page: page_number,
-                    x0,
-                    y0: (y0 - 3.0).max(0.0),
-                    x1,
-                    y1: (y1 + 3.0).min(height),
+                    y0: word.y0,
+                    structured: parse_question_number(&word.text).is_none(),
+                });
+            } else if let Some(question) = parse_question_number(&word.text) {
+                candidates.push(MarkSchemeStart {
+                    question,
+                    page: page_number,
+                    y0: word.y0,
+                    structured: false,
                 });
             }
         }
     }
 
-    Ok((question_map, mcq_answers))
+    let starts = select_mark_scheme_starts(&candidates);
+    let mut question_map = BTreeMap::new();
+    for (index, start) in starts.iter().copied().enumerate() {
+        let (next_page, next_y) = starts
+            .get(index + 1)
+            .map(|next| (next.page, Some(next.y0)))
+            .unwrap_or((page_count.saturating_sub(1), None));
+        let mut crops = Vec::new();
+
+        for current_page in start.page..=next_page {
+            let page = document
+                .pages()
+                .get(current_page)
+                .map_err(|error| format!("Could not read mark-scheme page: {error}"))?;
+            let width = page.width().value;
+            let height = page.height().value;
+            let (words, text) = extract_words(&page)?;
+            if text.contains("Marking Principles")
+                || text.contains("GENERIC MARKING")
+                || is_auxiliary_page(&text)
+            {
+                continue;
+            }
+            let top = if current_page == start.page {
+                (start.y0 - 10.0).max(0.0)
+            } else {
+                45.0
+            };
+            let bottom = if current_page == next_page {
+                next_y.map(|next| next - 5.0).unwrap_or(height - 45.0)
+            } else {
+                height - 45.0
+            }
+            .min(height);
+
+            if bottom <= top + 15.0 {
+                continue;
+            }
+            if current_page != start.page
+                && (is_page_number_only_chunk(&words, width, top, bottom, false)
+                    || is_mark_scheme_header_only_chunk(&words, width, top, bottom))
+            {
+                continue;
+            }
+            crops.push(Crop {
+                page: current_page,
+                x0: 30.0,
+                y0: top,
+                x1: width - 30.0,
+                y1: bottom,
+            });
+        }
+        question_map.insert(start.question, crops);
+    }
+    Ok(question_map)
+}
+
+fn select_mark_scheme_starts(candidates: &[MarkSchemeStart]) -> Vec<MarkSchemeStart> {
+    if candidates.iter().any(|candidate| candidate.structured) {
+        let mut starts: Vec<MarkSchemeStart> = Vec::new();
+        for candidate in candidates {
+            if let Some(existing) = starts
+                .iter_mut()
+                .find(|start| start.question == candidate.question)
+            {
+                if !existing.structured && candidate.structured {
+                    *existing = *candidate;
+                }
+            } else {
+                starts.push(*candidate);
+            }
+        }
+        starts.sort_by(|left, right| {
+            left.page
+                .cmp(&right.page)
+                .then_with(|| left.y0.total_cmp(&right.y0))
+        });
+        return starts;
+    }
+
+    let mut starts = Vec::new();
+    let mut expected = 1u8;
+
+    loop {
+        let Some(start) = candidates
+            .iter()
+            .find(|candidate| candidate.question == expected && candidate.structured)
+            .or_else(|| {
+                candidates
+                    .iter()
+                    .find(|candidate| candidate.question == expected)
+            })
+            .copied()
+        else {
+            break;
+        };
+        starts.push(start);
+        if expected == QUESTION_MAX {
+            break;
+        }
+        expected += 1;
+    }
+    starts
 }
 
 #[derive(Clone, Debug)]
@@ -400,8 +525,6 @@ fn detect_question_columns(
             header_y: question.y0,
             key_x0: None,
             key_x1: None,
-            crop_x0: 0.0,
-            crop_x1: 0.0,
         });
     }
     columns.sort_by(|left, right| left.header_x.total_cmp(&right.header_x));
@@ -423,11 +546,6 @@ fn detect_question_columns(
             columns[index].key_x0 = Some(key.x0);
             columns[index].key_x1 = Some(key.x1);
         }
-        columns[index].crop_x0 = (columns[index].header_x - 30.0).max(30.0);
-        columns[index].crop_x1 = columns[index]
-            .key_x1
-            .map(|x1| (x1 + 25.0).min(page_width - 30.0))
-            .unwrap_or((next_header_x - 20.0).min(page_width - 30.0));
     }
     columns
 }
@@ -530,19 +648,6 @@ fn group_rows(rows: &[MarkRow]) -> Vec<Vec<MarkRow>> {
     groups
 }
 
-fn median_row_step(rows: &[MarkRow]) -> f32 {
-    let mut gaps: Vec<_> = rows
-        .windows(2)
-        .map(|pair| pair[1].center_y - pair[0].center_y)
-        .filter(|gap| *gap > 0.0)
-        .collect();
-    if gaps.is_empty() {
-        return 24.0;
-    }
-    gaps.sort_by(f32::total_cmp);
-    gaps[gaps.len() / 2]
-}
-
 fn find_mcq_answer(
     words: &[Word],
     row: &MarkRow,
@@ -633,18 +738,88 @@ fn shift_three_to_plain(text: &str) -> String {
         .collect()
 }
 
-fn is_page_number_only_chunk(words: &[Word], page_width: f32, top: f32, bottom: f32) -> bool {
+fn is_page_number_only_chunk(
+    words: &[Word],
+    page_width: f32,
+    top: f32,
+    bottom: f32,
+    paper_coordinates: bool,
+) -> bool {
     let chunk_words: Vec<_> = words
         .iter()
-        .filter(|word| word.y0 >= top && word.y1 <= bottom)
+        .filter(|word| {
+            let (y0, y1) = if paper_coordinates {
+                (word.paper_y0, word.paper_y1)
+            } else {
+                (word.y0, word.y1)
+            };
+            y0 >= top && y1 <= bottom
+        })
         .collect();
     if chunk_words.len() != 1 {
         return false;
     }
+
     let word = chunk_words[0];
+    let (y0, _) = if paper_coordinates {
+        (word.paper_y0, word.paper_y1)
+    } else {
+        (word.y0, word.y1)
+    };
     parse_question_number(&word.text).is_some()
-        && word.y0 < 70.0
+        && y0 < 70.0
         && ((word.x0 + word.x1) / 2.0 - page_width / 2.0).abs() < 40.0
+}
+
+fn is_mark_scheme_header_only_chunk(
+    words: &[Word],
+    page_width: f32,
+    top: f32,
+    bottom: f32,
+) -> bool {
+    let chunk_words: Vec<_> = words
+        .iter()
+        .filter(|word| word.y0 >= top && word.y1 <= bottom)
+        .collect();
+    if chunk_words.is_empty() {
+        return false;
+    }
+    chunk_words.iter().all(|word| {
+        is_mark_scheme_header_word(&word.text)
+            || (parse_question_number(&word.text).is_some()
+                && ((word.x0 + word.x1) / 2.0 - page_width / 2.0).abs() < 40.0)
+    })
+}
+
+fn is_mark_scheme_header_word(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "question"
+            | "answer"
+            | "marks"
+            | "mark"
+            | "scheme"
+            | "page"
+            | "may/june"
+            | "cambridge"
+            | "university"
+            | "press"
+            | "published"
+            | "©"
+            | "as"
+            | "&"
+            | "a"
+            | "level"
+    ) {
+        return true;
+    }
+    let parts: Vec<_> = lower.split('/').collect();
+    parts.len() == 2
+        && parts[0].len() == 4
+        && parts[0].bytes().all(|byte| byte.is_ascii_digit())
+        && parts[1].len() == 2
+        && parts[1].bytes().all(|byte| byte.is_ascii_digit())
 }
 
 fn extract_words(page: &pdfium_render::prelude::PdfPage) -> Result<(Vec<Word>, String), String> {
@@ -672,12 +847,21 @@ fn extract_words(page: &pdfium_render::prelude::PdfPage) -> Result<(Vec<Word>, S
             .map_err(|error| format!("Could not read text coordinates: {error}"))?;
         let x0 = bounds.left().value;
         let x1 = bounds.right().value;
-        let y0 = page_height - bounds.top().value;
-        let y1 = page_height - bounds.bottom().value;
+        let angle = character
+            .angle_degrees()
+            .map_err(|error| format!("Could not read text rotation: {error}"))?;
+        let (y0, y1) = text_y_bounds(
+            page_height,
+            bounds.bottom().value,
+            bounds.top().value,
+            angle,
+        );
+        let paper_y0 = page_height - bounds.top().value;
+        let paper_y1 = page_height - bounds.bottom().value;
         if x1 <= x0 || y1 <= y0 {
             continue;
         }
-        current.push(glyph, x0, y0, x1, y1);
+        current.push(glyph, x0, y0, x1, y1, paper_y0, paper_y1);
     }
     current.flush(&mut words);
     words.sort_by(|left, right| {
@@ -695,20 +879,35 @@ struct WordBuilder {
     y0: f32,
     x1: f32,
     y1: f32,
+    paper_y0: f32,
+    paper_y1: f32,
 }
 
 impl WordBuilder {
-    fn push(&mut self, character: char, x0: f32, y0: f32, x1: f32, y1: f32) {
+    fn push(
+        &mut self,
+        character: char,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+        paper_y0: f32,
+        paper_y1: f32,
+    ) {
         if self.text.is_empty() {
             self.x0 = x0;
             self.y0 = y0;
             self.x1 = x1;
             self.y1 = y1;
+            self.paper_y0 = paper_y0;
+            self.paper_y1 = paper_y1;
         } else {
             self.x0 = self.x0.min(x0);
             self.y0 = self.y0.min(y0);
             self.x1 = self.x1.max(x1);
             self.y1 = self.y1.max(y1);
+            self.paper_y0 = self.paper_y0.min(paper_y0);
+            self.paper_y1 = self.paper_y1.max(paper_y1);
         }
         self.text.push(character);
     }
@@ -721,11 +920,15 @@ impl WordBuilder {
                 y0: self.y0,
                 x1: self.x1,
                 y1: self.y1,
+                paper_y0: self.paper_y0,
+                paper_y1: self.paper_y1,
             });
             self.x0 = 0.0;
             self.y0 = 0.0;
             self.x1 = 0.0;
             self.y1 = 0.0;
+            self.paper_y0 = 0.0;
+            self.paper_y1 = 0.0;
         }
     }
 }
@@ -737,12 +940,19 @@ mod tests {
     #[test]
     fn recognizes_question_heading_tokens() {
         assert_eq!(parse_question_number("12."), Some(12));
+        assert_eq!(parse_question_heading("1"), Some(1));
         assert_eq!(parse_question_heading("3(a)(ii)"), Some(3));
         assert_eq!(parse_question_heading("3(a)(ii)."), None);
         assert_eq!(parse_question_heading("3rd"), None);
         assert_eq!(parse_question_heading("3()"), None);
         assert_eq!(parse_question_number("0"), None);
         assert_eq!(parse_question_number("100"), None);
+    }
+
+    #[test]
+    fn converts_rotated_text_coordinates_for_pdf_rendering() {
+        assert_eq!(text_y_bounds(595.0, 83.0, 89.0, 270.0), (83.0, 89.0));
+        assert_eq!(text_y_bounds(842.0, 757.0, 767.0, 0.0), (75.0, 85.0));
     }
 
     #[test]
@@ -762,8 +972,60 @@ mod tests {
             y0: 50.0,
             x1: 425.0,
             y1: 66.0,
+            paper_y0: 50.0,
+            paper_y1: 66.0,
         }];
-        assert!(is_page_number_only_chunk(&words, 842.0, 45.0, 82.0));
+        assert!(is_page_number_only_chunk(&words, 842.0, 45.0, 82.0, false));
+    }
+
+    #[test]
+    fn skips_mark_scheme_header_only_continuation_chunks() {
+        let words = vec![
+            Word {
+                text: "Question".to_owned(),
+                x0: 50.0,
+                y0: 50.0,
+                x1: 100.0,
+                y1: 65.0,
+                paper_y0: 50.0,
+                paper_y1: 65.0,
+            },
+            Word {
+                text: "Answer".to_owned(),
+                x0: 200.0,
+                y0: 50.0,
+                x1: 250.0,
+                y1: 65.0,
+                paper_y0: 50.0,
+                paper_y1: 65.0,
+            },
+            Word {
+                text: "Marks".to_owned(),
+                x0: 500.0,
+                y0: 50.0,
+                x1: 550.0,
+                y1: 65.0,
+                paper_y0: 50.0,
+                paper_y1: 65.0,
+            },
+        ];
+        assert!(is_mark_scheme_header_only_chunk(&words, 842.0, 45.0, 70.0));
+
+        let meaningful = vec![Word {
+            text: "2(a)".to_owned(),
+            x0: 50.0,
+            y0: 50.0,
+            x1: 90.0,
+            y1: 65.0,
+            paper_y0: 50.0,
+            paper_y1: 65.0,
+        }];
+        assert!(!is_mark_scheme_header_only_chunk(
+            &meaningful,
+            842.0,
+            45.0,
+            70.0
+        ));
     }
 
     #[test]
@@ -781,5 +1043,43 @@ mod tests {
         ms.insert(60, vec![]);
         retain_matching_mark_scheme_questions(&qp, &mut ms, true);
         assert!(ms.contains_key(&60));
+    }
+
+    #[test]
+    fn prefers_structured_mark_scheme_headings_and_uses_the_next_question() {
+        let candidates = vec![
+            MarkSchemeStart {
+                question: 1,
+                page: 0,
+                y0: 80.0,
+                structured: false,
+            },
+            MarkSchemeStart {
+                question: 1,
+                page: 0,
+                y0: 150.0,
+                structured: true,
+            },
+            MarkSchemeStart {
+                question: 1,
+                page: 0,
+                y0: 220.0,
+                structured: true,
+            },
+            MarkSchemeStart {
+                question: 2,
+                page: 1,
+                y0: 90.0,
+                structured: true,
+            },
+        ];
+
+        let starts = select_mark_scheme_starts(&candidates);
+        assert_eq!(starts.len(), 2);
+        assert_eq!(starts[0].question, 1);
+        assert_eq!(starts[0].page, 0);
+        assert_eq!(starts[0].y0, 150.0);
+        assert_eq!(starts[1].question, 2);
+        assert_eq!(starts[1].page, 1);
     }
 }
